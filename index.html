@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>贏家控盤轉折</title>
+<style>
+:root{
+  --ink:#1a2233; --muted:#6b7385; --line:#e3e7ee; --soft:#f6f8fb;
+  --up:#d6293e; --down:#0e9f6e; --brand:#1f4fd8; --brand-soft:#eaf0ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;-webkit-text-size-adjust:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+
+/* header */
+header{display:flex;align-items:center;gap:16px 28px;flex-wrap:wrap;padding-bottom:16px;border-bottom:2px solid var(--ink)}
+.date{min-width:150px}
+.date .ymd{font-size:22px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.date .wk{font-size:13px;color:var(--muted)}
+h1{margin:0;font-size:28px;letter-spacing:.12em;flex:1;text-align:center;min-width:200px}
+.actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+#stamp{font-size:12px;color:var(--muted);text-align:right}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:8px;padding:8px 16px;font-weight:600}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.ghost{background:#fff;color:var(--brand)}
+.spin{display:inline-block}
+.busy .spin{animation:rot 0.9s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* sections */
+section{margin-top:28px}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:0 0 12px}
+.sec-h h2{margin:0;font-size:18px}
+.sec-h .tag{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+
+/* card */
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 14px 10px;background:#fff;position:relative;display:flex;flex-direction:column;gap:8px}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nm{font-weight:700;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.del{border:0;background:transparent;color:#9aa3b5;font-size:15px;line-height:1;padding:4px 6px;border-radius:6px}
+.del:hover{background:#fdecee;color:var(--up)}
+.px{display:flex;align-items:baseline;gap:8px;background:var(--soft);border-radius:8px;padding:8px 10px}
+.px .lab{font-size:12px;color:var(--muted)}
+.px b{font-size:22px;font-variant-numeric:tabular-nums;margin-left:auto}
+.px .asof{font-size:11px;color:var(--muted)}
+table.tt{width:100%;border-collapse:collapse;table-layout:fixed}
+.tt th{width:44px;text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:6px 0;vertical-align:top}
+.tt td{text-align:right;padding:6px 0 6px 4px;font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;vertical-align:top}
+.tt tr+tr{border-top:1px dashed var(--line)}
+.tt td i{display:block;font-style:normal;font-weight:400;font-size:10.5px;color:#9aa3b5;white-space:nowrap}
+.up{color:var(--up)} .dn{color:var(--ink)}
+.src{font-size:11px;color:#9aa3b5;text-align:right}
+.note-na{color:var(--muted);font-size:13px;padding:8px 0}
+.err{font-size:12.5px;word-break:break-all;color:#b42318;background:#fdf1f0;border-radius:8px;padding:10px}
+.err button{margin-top:6px;border:1px solid #e0a9a4;background:#fff;color:#b42318;border-radius:6px;padding:3px 10px;font-size:12px}
+.skel{height:132px;border-radius:8px;background:linear-gradient(90deg,#f1f3f7 25%,#e8ebf1 50%,#f1f3f7 75%);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.card.stale .tt,.card.stale .px{opacity:.55}
+.legend{font-size:12px;color:var(--muted);margin-top:10px}
+
+/* 自選排序 */
+.lft{display:flex;align-items:center;gap:6px;min-width:0}
+.rgt{display:flex;align-items:center;flex-shrink:0}
+.grip{cursor:grab;color:#9aa3b5;font-size:16px;line-height:1;padding:2px 2px;user-select:none;touch-action:none}
+.grip:hover{color:var(--brand)}
+.mv{border:0;background:transparent;color:#9aa3b5;font-size:13px;line-height:1;padding:5px 6px;border-radius:6px}
+.mv:hover:not(:disabled){background:var(--brand-soft);color:var(--brand)}
+.mv:disabled{opacity:.25;cursor:default}
+.card.dragging{opacity:.4}
+.card.over-l{box-shadow:-5px 0 0 var(--brand)}
+.card.over-r{box-shadow:5px 0 0 var(--brand)}
+
+/* 自選組別 */
+.sec-h .small{margin-left:auto;padding:5px 12px;font-size:13px}
+.group{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin-bottom:18px;background:#fcfdff}
+.g-h{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.g-name{margin:0;font-size:17px;color:#0b2a6f;cursor:text;padding:2px 6px;border-radius:6px;border:1px solid transparent}
+.g-name:hover{background:var(--brand-soft)}
+.g-edit{font:inherit;font-size:17px;font-weight:700;color:#0b2a6f;padding:2px 8px;border:1px solid var(--brand);border-radius:6px;outline:2px solid var(--brand-soft);width:min(260px,60vw)}
+.g-count{font-size:12px;color:var(--muted)}
+.g-sp{flex:1}
+.gbtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:3px 9px;font-size:12px}
+.gbtn:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+.gbtn.dng:hover:not(:disabled){border-color:var(--up);color:var(--up);background:#fdecee}
+.gbtn:disabled{opacity:.35;cursor:default}
+.gmsg{font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.gmsg.bad{color:#b42318}
+.gmsg:empty{display:none}
+.mvg{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;font-size:11px;padding:2px 2px;max-width:64px;margin-right:2px}
+.gbox.over-grid{outline:2px dashed var(--brand);outline-offset:4px;border-radius:10px}
+
+/* 自選股：名稱深藍；多／空底色 */
+.is-custom .nm{color:#0b2a6f}
+.card.tint-red{background:#fde9eb;border-color:#f1b7bf}
+.card.tint-green{background:#e3f5ea;border-color:#b3dcc3}
+.card.tint-red .px,.card.tint-green .px{background:rgba(255,255,255,.65)}
+.card.tint-red .tt tr+tr,.card.tint-green .tt tr+tr{border-top-color:rgba(0,0,0,.12)}
+
+/* 登入畫面（啟用 Firebase 帳號時才會出現） */
+body.locked .wrap{display:none}
+#loginBox{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+#loginBox[hidden]{display:none}
+#loginForm{width:min(380px,100%);display:flex;flex-direction:column;gap:12px}
+#loginForm h1{margin:0;text-align:center;font-size:28px;letter-spacing:.12em}
+.lg-sub{margin:0;text-align:center;color:var(--muted)}
+#loginForm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+#loginForm input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #c9d0dc;border-radius:8px;color:var(--ink)}
+#loginForm input:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+#lgMsg{min-height:20px;font-size:13px;color:#b42318}
+#lgMsg.ok{color:#0e7a55}
+.linkbtn{border:0;background:none;color:var(--brand);font-size:13px;text-decoration:underline;padding:2px}
+.lg-note{margin:0;text-align:center;font-size:12px;color:#9aa3b5}
+#who{font-size:12px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* add form */
+.add{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.add input{flex:1;min-width:220px;max-width:480px;font:inherit;padding:9px 12px;border:1px solid #c9d0dc;border-radius:8px;background:#fff;color:var(--ink)}
+.add input:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+#addMsg{font-size:13px;margin:-4px 0 12px;color:var(--muted);min-height:0}
+#addMsg.bad{color:#b42318}
+.cands{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.cands button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:13px}
+.cands button:hover{border-color:var(--brand);background:var(--brand-soft)}
+.empty{border:1px dashed #c9d0dc;border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:14px;grid-column:1/-1}
+
+/* footer */
+footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+footer p{margin:4px 0}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--brand)}
+details input{width:100%;max-width:560px;font:inherit;padding:7px 10px;border:1px solid #c9d0dc;border-radius:8px;margin-top:6px}
+table.urls{border-collapse:collapse;font-size:12px;margin:6px 0}
+table.urls td,table.urls th{border:1px solid var(--line);padding:4px 8px;text-align:left}
+#usTestOut{font-size:13px;line-height:1.7}
+#usTestOut .ok{color:#0e7a55}#usTestOut .ng{color:#b42318}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1a2233;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;display:none;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+#toast button{background:none;border:0;color:#9db8ff;margin-left:10px;font-weight:700}
+@media (max-width:560px){
+  h1{order:3;flex-basis:100%;text-align:left;font-size:24px}
+  .actions{margin-left:auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="date"><div class="ymd" id="ymd">----年--月--日</div><div class="wk" id="wk"></div></div>
+    <h1>贏家控盤轉折</h1>
+    <div class="actions">
+      <span id="who" hidden></span><button class="btn ghost small" id="logout" type="button" hidden>登出</button>
+      <div id="stamp"></div>
+      <button class="btn" id="refresh" type="button"><span class="spin">↻</span> 更新</button>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-h"><h2>台灣相關指數</h2><span class="tag">加權・台積電・電子・櫃檯</span></div>
+    <div class="grid" id="tw"></div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>美國相關指數</h2><span class="tag">道瓊・NASDAQ・S&amp;P500・費城半導體</span></div>
+    <div class="grid" id="us"></div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>自選</h2><span class="tag">可新增組別並命名；組別內可新增股票、◀ ▶ 或拖曳 ⠿ 調整順序</span><button class="btn ghost small" id="addGroup" type="button">＋ 新增組別</button></div>
+    <div id="groups"></div>
+  </section>
+
+  <div class="legend">每格為「未來 3 個日／周／月」的 3-6 乖離轉折價。<span class="up">紅字</span>＝高於當天收盤價為空方，<span class="dn">黑字</span>＝低於當天收盤價為多方。自選股若日、周、月線前兩期轉折值<b>皆為黑字</b>，整張卡片底色為<span style="background:#fde9eb;padding:0 4px;border-radius:3px">淺紅</span>；<b>皆為紅字</b>則為<span style="background:#e3f5ea;padding:0 4px;border-radius:3px">淺綠</span>。</div>
+
+  <footer>
+    <p><b>計算方式</b>：轉折價 ＝ 2 ×（3 個週期前收盤）－（6 個週期前收盤）。日線取每日收盤、周線取每周最後交易日（通常為周五）收盤、月線取每月最後交易日收盤；當日／當周／當月以最新收盤價計。</p>
+    <p><b>資料來源</b>：台灣證交所 TWSE（上市）、櫃買中心 TPEx（上櫃）官方資料，興櫃與官方資料取得失敗時改用 FinMind、Yahoo Finance；美股指數與自選美股來自 Yahoo Finance Chart API。資料僅供參考，不構成投資建議。</p>
+    <details id="usHow">
+      <summary>美國指數日、周、月收盤價怎麼抓（說明與連線檢測）</summary>
+      <p>道瓊 <code>^DJI</code>、NASDAQ <code>^IXIC</code>、S&amp;P500 <code>^GSPC</code>、費城半導體 <code>^SOX</code> 皆使用 Yahoo Finance Chart API，日、周、月線各抓一次：</p>
+      <ul>
+        <li>日線 <code>interval=1d&amp;range=1y</code>：取最近 6 天收盤，最後一筆為最新收盤。</li>
+        <li>周線 <code>interval=1wk&amp;range=1y</code>：取最近 6 週收盤，最後一週為當周（以最新價計）。</li>
+        <li>月線 <code>interval=1mo&amp;range=2y</code>：取最近 6 個月收盤，最後一個月為當月（以最新價計）。</li>
+        <li>收盤價位於回傳 JSON 的 <code>chart.result[0].indicators.quote[0].close</code>，日期為 <code>timestamp</code>；空值的日期略過。</li>
+        <li>取得 6 個數字後，以「2×第4/5/6筆 − 第1/2/3筆」算出未來 3 期轉折價。</li>
+        <li>若網站有 data/market.json（由 GitHub 排程產生），網頁優先讀它；你另外設定了自己的代理、或資料檔超過 36 小時未更新時，則即時抓取優先。</li>
+        <li>周線或月線抓取失敗時，改由日線自行彙整；日線失敗則該卡片顯示無法取得資料。</li>
+        <li>建議台灣時間清晨美股收盤後再按「更新」；美股交易時間內抓到的是最新成交價。</li>
+      </ul>
+      <div id="usUrls"></div>
+      <p><button class="btn ghost" id="usTest" type="button">檢測 Yahoo 連線</button></p>
+      <div id="usTestOut"></div>
+    </details>
+    <details id="proxyBox">
+      <summary>資料連線設定（進階）</summary>
+      <p>瀏覽器直接抓取官方資料若被跨網域（CORS）擋下，網頁會自動改走公共代理。若仍不穩，可填入自己的代理網址（例如部署 worker.js 到 Cloudflare Workers），用 <code>{url}</code> 代表目標網址：</p>
+      <input id="proxyInput" placeholder="https://你的名稱.workers.dev/?url={url}">
+      <p><button class="btn ghost" id="proxySave" type="button">儲存並重新更新</button> <button class="btn ghost" id="cacheClear" type="button">清除本機快取</button></p>
+    </details>
+  </footer>
+</div>
+<div id="loginBox" hidden>
+  <form id="loginForm" autocomplete="on">
+    <h1>贏家控盤轉折</h1>
+    <p class="lg-sub">請登入後使用</p>
+    <label>電子郵件<input id="lgEmail" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+    <label>密碼<input id="lgPass" type="password" autocomplete="current-password" required placeholder="密碼"></label>
+    <div id="lgMsg" role="alert"></div>
+    <button class="btn" id="lgBtn" type="submit">登入</button>
+    <button class="linkbtn" id="lgForgot" type="button">忘記密碼？寄送重設信</button>
+    <p class="lg-note">帳號由管理者建立，無法自行註冊。</p>
+  </form>
+</div>
+<div id="toast"></div>
+
+<script src="firebase-config.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ---------- 小工具 ---------- */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const WK = ['日','一','二','三','四','五','六'];
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch {} };
+
+// 台北時間（UTC+8），不受使用者電腦時區影響
+function taipeiNow() {
+  const t = new Date(Date.now() + 8 * 3600e3);
+  return { y:t.getUTCFullYear(), m:t.getUTCMonth()+1, d:t.getUTCDate(), wd:t.getUTCDay(),
+           h:t.getUTCHours(), mi:t.getUTCMinutes(), ym:`${t.getUTCFullYear()}${pad(t.getUTCMonth()+1)}` };
+}
+const toDate = iso => new Date(iso + 'T00:00:00Z');
+const toISO = dt => dt.toISOString().slice(0, 10);
+const addDays = (iso, n) => toISO(new Date(toDate(iso).getTime() + n * 864e5));
+const weekKey = iso => addDays(iso, -((toDate(iso).getUTCDay() + 6) % 7));   // 該周星期一
+const monthKey = iso => iso.slice(0, 7);
+const fmtMD = iso => { const d = toDate(iso); return `${d.getUTCMonth()+1}/${d.getUTCDate()}(${WK[d.getUTCDay()]})`; };
+const num = s => s == null ? NaN : parseFloat(String(s).replace(/[,\s]/g, ''));
+const fmt = v => {
+  if (v == null || !isFinite(v)) return '—';
+  return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+function lastMonths(ym, n) {            // ['202506', ..., ym]，共 n 個
+  let y = +ym.slice(0, 4), m = +ym.slice(4), out = [];
+  for (let i = 0; i < n; i++) { out.unshift(`${y}${pad(m)}`); if (--m === 0) { m = 12; y--; } }
+  return out;
+}
+function rocToISO(s) {
+  s = String(s);
+  let m = s.match(/(\d{2,3})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,2})/);
+  if (m) return `${+m[1] + 1911}-${pad(m[2])}-${pad(m[3])}`;
+  m = s.match(/^(\d{4})[\/\-]?(\d{2})[\/\-]?(\d{2})$/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+
+/* ---------- 3-6 乖離轉折公式（與 Excel 範例相同） ---------- */
+// closes：最近 6 期收盤（舊→新，最後一筆為當期／最新）
+// 未來第1/2/3期 = 2×(第4/5/6筆) − (第1/2/3筆)
+function turn(closes) {
+  if (!closes || closes.length < 6) return null;
+  const c = closes.slice(-6);
+  return [2*c[3] - c[0], 2*c[4] - c[1], 2*c[5] - c[2]];
+}
+function lastOfGroups(series, keyFn, n) {
+  const m = new Map();
+  for (const p of series) m.set(keyFn(p.d), p.c);
+  return [...m.values()].slice(-n);
+}
+function targets(asOf) {
+  const day = []; let d = asOf;
+  while (day.length < 3) { d = addDays(d, 1); const w = toDate(d).getUTCDay(); if (w !== 0 && w !== 6) day.push(d); }
+  const fri = addDays(weekKey(asOf), 4);
+  const week = [7, 14, 21].map(k => addDays(fri, k));
+  const dt = toDate(asOf), month = [1, 2, 3].map(k => toISO(new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + k + 1, 0))));
+  return { daily: day, weekly: week, monthly: month };
+}
+function compute(series, ex) {
+  if (!series || !series.length) return null;
+  const last = series[series.length - 1];
+  return {
+    asOf: last.d, price: last.c,
+    daily:   turn(series.slice(-6).map(p => p.c)),
+    weekly:  turn(ex && ex.wk ? ex.wk : lastOfGroups(series, weekKey, 6)),
+    monthly: turn(ex && ex.mo ? ex.mo : lastOfGroups(series, monthKey, 6)),
+    t: targets(last.d)
+  };
+}
+
+/* ---------- 網路抓取（直連 → 失敗改走代理） ---------- */
+const PROXIES = [
+  { n:'direct',     f:u => u },
+  { n:'corsproxy',  f:u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) },
+  { n:'allorigins', f:u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
+  { n:'codetabs',   f:u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u) },
+  { n:'allorigins-get', f:u => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u), unwrap:true },
+  { n:'thingproxy', f:u => 'https://thingproxy.freeboard.io/fetch/' + u }
+];
+let goodProxy = null;
+function proxyList() {
+  const list = [];
+  const custom = (lsGet('wcp:proxy', '') || '').trim();
+  if (custom) list.push({ n:'custom', f:u => custom.includes('{url}') ? custom.replace('{url}', encodeURIComponent(u)) : custom + encodeURIComponent(u) });
+  list.push(...PROXIES);
+  if (goodProxy) { const i = list.findIndex(p => p.n === goodProxy); if (i > 0) list.unshift(list.splice(i, 1)[0]); }
+  return list;
+}
+// 多條路線錯開 1.2 秒依序出發、先成功者勝出；全部失敗時列出每條路線的原因
+function whyFail(e) {
+  if (e && e.name === 'AbortError') return '逾時';
+  if (e instanceof TypeError) return '被瀏覽器擋下或無法連線';
+  if (e instanceof SyntaxError) return '回傳不是 JSON';
+  return (e && e.message) || '失敗';
+}
+function fetchJSON(url) {
+  const list = proxyList(), errs = [], ctls = [];
+  return new Promise((resolve, reject) => {
+    let done = false, pending = list.length;
+    list.forEach((p, i) => setTimeout(async () => {
+      if (done) { pending--; return; }
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
+      ctls.push(ctl);
+      try {
+        const r = await fetch(p.f(url), { signal: ctl.signal, cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        let j = JSON.parse(await r.text());
+        if (p.unwrap) j = JSON.parse(j.contents);
+        if (!done) { done = true; goodProxy = p.n; ctls.forEach(c => c !== ctl && c.abort()); resolve(j); }
+      } catch (e) {
+        if (done) { pending--; return; }
+        errs.push(p.n + '：' + whyFail(e));
+        if (--pending === 0) reject(new Error(errs.join('；')));
+      } finally { clearTimeout(tm); }
+    }, p.n === 'direct' ? 0 : i * 1200));
+  });
+}
+// 官方網站請求限速，避免被擋
+const gate = {};
+function throttle(host, gap) {
+  const next = (gate[host] || Promise.resolve()).then(() => sleep(gap));
+  gate[host] = next; return next;
+}
+const downUntil = {};
+async function fetchOfficial(url) {
+  const host = new URL(url).host;
+  if (downUntil[host] > Date.now()) throw new Error('官方網站暫時無法連線');
+  await throttle(host, 350);
+  try { return await fetchJSON(url); }
+  catch (e) { downUntil[host] = Date.now() + 5 * 60e3; throw e; }   // 5 分鐘內不再重試，直接改用備援
+}
+
+/* ---------- 官方回應解析（容許新舊兩種 JSON 格式） ---------- */
+function tablesOf(j) {
+  const out = [];
+  (function walk(o) {
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (o && typeof o === 'object') {
+      for (const v of Object.values(o)) {
+        if (Array.isArray(v) && v.length && v.every(Array.isArray))
+          out.push({ rows: v, fields: Array.isArray(o.fields) ? o.fields : (Array.isArray(o.field) ? o.field : null) });
+        else walk(v);
+      }
+    }
+  })(j);
+  return out;
+}
+const biggest = ts => ts.sort((a, b) => b.rows.length - a.rows.length)[0];
+function parseDaily(j, defIdx) {          // 日期在第 0 欄、收盤在含「收盤」的欄位
+  const t = biggest(tablesOf(j));
+  if (!t) return { rows: [] };
+  let idx = t.fields ? t.fields.findIndex(f => /收盤/.test(f)) : -1;
+  if (idx < 0) idx = defIdx;
+  const rows = t.rows.map(r => ({ d: rocToISO(r[0]), c: num(r[idx]) })).filter(x => x.d && isFinite(x.c) && x.c > 0);
+  let name = '';
+  const m = String(j.title || '').match(/\d{4,6}[A-Za-z]?\s+(\S+?)\s+各日/);
+  if (m) name = m[1]; else if (j.stkName) name = String(j.stkName).trim();
+  return { rows, name };
+}
+function parseElec(j) {
+  for (const t of tablesOf(j))
+    for (const r of t.rows) {
+      const nm = String(r[0]).trim();
+      if (nm === '電子類指數' || nm === '電子工業類指數' || nm === '電子工業類股價指數') {
+        const v = num(r[1]); if (isFinite(v) && v > 0) return v;
+      }
+    }
+  return null;
+}
+function parseOtcMinute(j) {              // 櫃買指數每分鐘資料，取當日最後一筆
+  const t = biggest(tablesOf(j));
+  if (!t || !t.rows.length) return null;
+  let idx = t.fields ? t.fields.findIndex(f => /指數/.test(f) && !/時間/.test(f)) : -1;
+  if (idx < 0) idx = 1;
+  for (let i = t.rows.length - 1; i >= 0; i--) { const v = num(t.rows[i][idx]); if (isFinite(v) && v > 0) return v; }
+  return null;
+}
+function parseYahoo(j) {
+  const r = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!r) throw new Error((j && j.chart && j.chart.error && j.chart.error.description) || '查無資料');
+  const ts = r.timestamp || [], cl = (r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [];
+  const off = (r.meta && r.meta.gmtoffset) || 0, m = new Map();
+  ts.forEach((t, i) => { const c = cl[i]; if (c != null && isFinite(c)) m.set(toISO(new Date((t + off) * 1000)), c); });
+  const series = [...m].map(([d, c]) => ({ d, c })).sort((a, b) => a.d < b.d ? -1 : 1);
+  return { series, name: (r.meta && (r.meta.shortName || r.meta.longName)) || '' };
+}
+
+/* ---------- 資料載入 ---------- */
+// GitHub 排程產生的資料檔（data/market.json）。檔案不存在或用 file:// 開啟時回傳 null
+let staticP = null;
+function staticData() {
+  return staticP || (staticP = fetch('data/market.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null).catch(() => null));
+}
+const hasProxy = () => !!(lsGet('wcp:proxy', '') || '').trim();
+const stamp8 = iso => { const t = new Date(Date.parse(iso) + 8 * 3600e3); return `${t.getUTCMonth()+1}/${t.getUTCDate()} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`; };
+async function yahooRaw(sym, iv, rg) {
+  const live = async () => ({ j: await fetchJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${rg}`), via: 'live' });
+  const stat = async () => {
+    const st = await staticData(), j = st && st.yahoo && st.yahoo[sym] && st.yahoo[sym][iv];
+    if (!j) throw new Error('資料檔沒有 ' + sym);
+    return { j, via: 'static', updated: st.updated };
+  };
+  const st = await staticData();
+  const fresh = st && st.updated && Date.now() - Date.parse(st.updated) < 36 * 3600e3;
+  // 有自己的代理、或資料檔過舊 → 即時優先；否則資料檔優先（最快、最穩）
+  return firstOk(hasProxy() || !fresh ? [live, stat] : [stat, live]);
+}
+async function loadYahoo(sym) {
+  // 依附件：日／周／月線各抓一次（interval = 1d / 1wk / 1mo）。
+  // 周、月線任一失敗時，改由日線自行彙整，不影響顯示。
+  const d = await yahooRaw(sym, '1d', '1y');                  // 日線必要；成功後才抓周、月
+  const r = parseYahoo(d.j);
+  if (!r.series.length) throw new Error('查無資料');
+  const [w, m] = await Promise.allSettled([yahooRaw(sym, '1wk', '1y'), yahooRaw(sym, '1mo', '2y')]);
+  const closes = (x, keyFn) => {
+    if (x.status !== 'fulfilled') return null;
+    try { const c = lastOfGroups(parseYahoo(x.value.j).series, keyFn, 6); return c.length >= 6 ? c : null; } catch { return null; }
+  };
+  return { ...r, wk: closes(w, weekKey), mo: closes(m, monthKey),
+    src: d.via === 'static' ? `Yahoo Finance（資料檔 ${stamp8(d.updated)}）` : 'Yahoo Finance' };
+}
+// 以「月」為單位抓整月日資料；已結束的月份永久快取，只重抓當月
+async function loadMonthly(key, urlFor, parse, src) {
+  const cache = lsGet('wcp:c:' + key, { closes: {}, done: {}, name: '' });
+  const now = taipeiNow();
+  for (const ym of lastMonths(now.ym, 7)) {          // 多抓 1 個月：月初尚無交易資料時，仍湊得齊 6 個月
+    if (cache.done[ym]) continue;
+    const p = parse(await fetchOfficial(urlFor(ym)));
+    p.rows.forEach(r => cache.closes[r.d] = r.c);
+    if (p.name) cache.name = p.name;
+    if (ym < now.ym) cache.done[ym] = 1;
+  }
+  lsSet('wcp:c:' + key, cache);
+  const series = Object.entries(cache.closes).map(([d, c]) => ({ d, c })).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (!series.length) throw new Error('NO_DATA');
+  return { series, name: cache.name, src };
+}
+// 以「日」為單位逐日抓（電子指數、櫃買指數），只抓公式需要的那幾天
+function neededDates(cal) {
+  const s = new Set(cal.slice(-6));
+  for (const f of [weekKey, monthKey]) {
+    const m = new Map(); cal.forEach(d => m.set(f(d), d));
+    [...m.values()].slice(-6).forEach(d => s.add(d));
+  }
+  return [...s].sort();
+}
+async function loadByDay(key, cal, fetchDay, src) {
+  const cache = lsGet('wcp:c:' + key, { closes: {} });
+  const need = neededDates(cal), latest = cal[cal.length - 1];
+  for (const d of need) {
+    if (d !== latest && cache.closes[d] != null) continue;      // 最新一天永遠重抓
+    const v = await fetchDay(d);
+    if (v != null) cache.closes[d] = v;
+  }
+  lsSet('wcp:c:' + key, cache);
+  const series = need.filter(d => cache.closes[d] != null).map(d => ({ d, c: cache.closes[d] }));
+  if (!series.length) throw new Error('NO_DATA');
+  return { series, name: '', src };
+}
+const ymd8 = iso => iso.replace(/-/g, '');
+
+function loadTaiex(ctx) {
+  return ctx.taiex || (ctx.taiex = (async () => {
+    try {
+      return await loadMonthly('taiex',
+        ym => `https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?date=${ym}01&response=json`,
+        j => parseDaily(j, 4), 'TWSE 證交所');
+    } catch (e) { console.warn('TAIEX 官方資料失敗，改用 Yahoo', e); return loadYahoo('^TWII'); }
+  })());
+}
+// FinMind（附件指定的上櫃／興櫃備援來源）：回傳近 220 天的日收盤
+async function loadFinMind(id) {
+  const start = addDays(toISO(new Date(Date.now() + 8 * 3600e3)), -220);
+  const j = await fetchJSON(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(id)}&start_date=${start}`);
+  const rows = (j && Array.isArray(j.data) ? j.data : [])
+    .map(r => ({ d: String(r.date || '').slice(0, 10), c: num(r.close != null ? r.close : r.Close) }))
+    .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.d) && isFinite(x.c) && x.c > 0)
+    .sort((a, b) => a.d < b.d ? -1 : 1);
+  if (!rows.length) throw new Error('NO_DATA');
+  return { series: rows, name: '', src: 'FinMind' };
+}
+// 依序嘗試各來源，第一個成功的就用
+async function firstOk(tries) {
+  let err;
+  for (const t of tries) { try { return await t(); } catch (e) { err = e; console.warn(e); } }
+  throw err;
+}
+async function loadTWStock(code, market, noFallback) {
+  const twse = () => loadMonthly('twse:' + code,
+    ym => `https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date=${ym}01&stockNo=${code}&response=json`,
+    j => parseDaily(j, 6), 'TWSE 證交所');
+  const tpex = () => loadMonthly('tpex:' + code,
+    ym => `https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?l=zh-tw&d=${+ym.slice(0,4) - 1911}/${ym.slice(4)}&stkno=${code}`,
+    j => parseDaily(j, 6), 'TPEx 櫃買中心');
+  const fin = () => loadFinMind(code);
+  const yh = () => loadYahoo(code + (market === 'twse' ? '.TW' : '.TWO'));
+  if (noFallback) return market === 'twse' ? twse() : market === 'tpex' ? tpex() : fin();
+  if (market === 'tpex') return firstOk([tpex, fin, yh]);
+  if (market === 'emg')  return firstOk([fin, yh]);        // 興櫃
+  return firstOk([twse, fin, yh]);
+}
+async function loadElec(ctx) {
+  const tx = await loadTaiex(ctx);
+  const cal = tx.series.map(p => p.d), latest = cal[cal.length - 1];
+  const fromFile = async d => { const st = await staticData(); return st && st.elec && st.elec[d] != null ? st.elec[d] : null; };
+  return loadByDay('elec', cal, async d => {
+    if (d !== latest) { const v = await fromFile(d); if (v != null) return v; }   // 已收盤的歷史日：資料檔優先
+    try {
+      return parseElec(await fetchOfficial(
+        `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd8(d)}&type=IND&response=json`));
+    } catch (e) { const v = await fromFile(d); if (v != null) return v; throw e; }
+  }, 'TWSE 證交所');
+}
+async function loadOtc(ctx) {
+  const tx = await loadTaiex(ctx);
+  const cal = tx.series.map(p => p.d);
+  return firstOk([
+    () => loadByDay('otc', cal, async d => {
+      const [y, m, dd] = d.split('-');
+      return parseOtcMinute(await fetchOfficial(
+        `https://www.tpex.org.tw/web/stock/iNdex_info/minute_index/1MIN_result.php?l=zh-tw&d=${+y - 1911}/${m}/${dd}`));
+    }, 'TPEx 櫃買中心'),
+    () => loadFinMind('TPEx'),
+    () => loadYahoo('^TWOII')
+  ]);
+}
+
+/* ---------- 卡片定義 ---------- */
+const FIXED = [
+  { key:'taiex', box:'tw', name:'加權指數', sub:'TAIEX', load: ctx => loadTaiex(ctx) },
+  { key:'2330',  box:'tw', name:'台積電',   sub:'2330',  load: () => loadTWStock('2330', 'twse') },
+  { key:'elec',  box:'tw', name:'電子指數', sub:'',      load: ctx => loadElec(ctx) },
+  { key:'otc',   box:'tw', name:'櫃檯指數', sub:'OTC',   load: ctx => loadOtc(ctx) },
+  { key:'dji',   box:'us', name:'道瓊指數', sub:'DJI',   load: () => loadYahoo('^DJI') },
+  { key:'ixic',  box:'us', name:'NASDAQ',   sub:'IXIC',  load: () => loadYahoo('^IXIC') },
+  { key:'gspc',  box:'us', name:'S&P500',   sub:'GSPC',  load: () => loadYahoo('^GSPC') },
+  { key:'sox',   box:'us', name:'費城半導體', sub:'SOX',  load: () => loadYahoo('^SOX') }
+];
+/* 帳號模式：firebase-config.js 有填設定才啟用；沒有則維持原本的開放模式（資料存在本機瀏覽器） */
+const FBCFG = window.FIREBASE_CONFIG;
+const authMode = !!(FBCFG && FBCFG.apiKey);
+let authUser = null, fbAuth = null, fbDb = null, cloudTimer = null, cloudBusy = false, cloudLast = '';
+const defaultGroups = () => [{ id:'g1', name:'自選' }];
+let custom = authMode ? [] : lsGet('wcp:custom', []);          // [{id,kind:'tw'|'yahoo',code,market,name,g}]
+let groups = authMode ? [] : lsGet('wcp:groups', []);          // [{id,name}]；每檔自選有 g（所屬組別 id）
+const saveCustom = () => authMode ? cloudSave() : lsSet('wcp:custom', custom);
+const saveGroups = () => authMode ? cloudSave() : lsSet('wcp:groups', groups);
+function normalizeLists() {
+  if (!Array.isArray(custom)) custom = [];
+  if (!Array.isArray(groups) || !groups.length) groups = defaultGroups();   // 舊版資料自動歸入「自選」組別
+  custom.forEach(x => { if (!x.g || !groups.some(g => g.id === x.g)) x.g = groups[0].id; });
+}
+normalizeLists();
+if (!authMode) { saveGroups(); saveCustom(); }
+// ---- 雲端（Firestore）：每位使用者一份 users/{uid} ----
+const cloudPayload = () => JSON.parse(JSON.stringify({ custom, groups }));
+function cloudSave() {
+  if (!authUser || !fbDb) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(async () => {
+    const data = cloudPayload(), key = JSON.stringify(data);
+    cloudBusy = true;
+    try { await fbDb.collection('users').doc(authUser.uid).set({ ...data, updatedAt: Date.now() }); cloudLast = key; }
+    catch (e) { console.warn('雲端儲存失敗', e); toast('自選儲存到雲端失敗：' + esc(e.message || e)); }
+    finally { cloudBusy = false; }
+  }, 500);
+}
+async function cloudLoad(firstTime) {
+  const snap = await fbDb.collection('users').doc(authUser.uid).get();
+  if (snap.exists) { const d = snap.data(); custom = d.custom || []; groups = d.groups || []; }
+  else if (firstTime) {                                  // 此帳號第一次登入：把這台電腦舊的自選搬上來一次，之後清掉，避免下一位使用者看到
+    custom = lsGet('wcp:custom', []); groups = lsGet('wcp:groups', []);
+    lsDel('wcp:custom'); lsDel('wcp:groups');
+    normalizeLists(); cloudLast = ''; cloudSave(); return;
+  }
+  normalizeLists(); cloudLast = JSON.stringify(cloudPayload());
+}
+function customDef(it) {
+  return { key:'c:' + it.id, box:'custom', name: it.name || it.code, sub: it.code, custom: it,
+    load: () => it.kind === 'tw' ? loadTWStock(it.code, it.market) : loadYahoo(it.code) };
+}
+const allDefs = () => [...FIXED, ...custom.map(customDef)];
+
+/* ---------- 畫面 ---------- */
+const state = {};   // key → {status, res, name, src, err, stale}
+function cellsHTML(arr, tg, price, noWk) {
+  if (!arr) return '<td colspan="3" class="note-na" style="text-align:left">資料不足（需至少 6 期）</td>';
+  return arr.map((v, i) => `<td class="${v > price ? 'up' : 'dn'}">${fmt(v)}<i>${noWk ? fmtMD(tg[i]).replace(/\(.\)/, '') : fmtMD(tg[i])}</i></td>`).join('');
+}
+// 自選股底色：日、周、月三條線「未來前兩期」的轉折值，全為黑字（≤收盤，多方）→ 淺紅；全為紅字（＞收盤，空方）→ 淺綠
+function biasTint(r) {
+  if (!r || !r.daily || !r.weekly || !r.monthly) return '';
+  const two = [r.daily, r.weekly, r.monthly].map(a => a.slice(0, 2));
+  if (two.every(a => a.every(v => v <= r.price))) return 'tint-red';
+  if (two.every(a => a.every(v => v > r.price))) return 'tint-green';
+  return '';
+}
+function cardHTML(def) {
+  const st = state[def.key] || { status:'loading' };
+  let grip = '', delBtn = '';
+  if (def.custom) {
+    const gi = custom.filter(x => x.g === def.custom.g), ci = gi.findIndex(x => x.id === def.custom.id);
+    const others = groups.filter(g => g.id !== def.custom.g);
+    const mvg = others.length ? `<select class="mvg" data-mvg title="移到其他組別" aria-label="移到其他組別"><option value="">移至…</option>${others.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select>` : '';
+    grip = '<span class="grip" title="按住拖曳可調整順序（可拖到其他組別）" aria-hidden="true">⠿</span>';
+    delBtn = `${mvg}<button class="mv" data-mv="-1" title="往前移" aria-label="往前移" ${ci <= 0 ? 'disabled' : ''}>◀</button><button class="mv" data-mv="1" title="往後移" aria-label="往後移" ${ci >= gi.length - 1 ? 'disabled' : ''}>▶</button><button class="del" data-del="${esc(def.custom.id)}" title="刪除此欄位" aria-label="刪除 ${esc(def.name)}">✕</button>`;
+  }
+  const nm = st.name || def.name;
+  let body;
+  if (st.res) {
+    const r = st.res;
+    body = `<div class="px"><span class="lab">當天收盤價</span><b>${fmt(r.price)}</b><span class="asof">${fmtMD(r.asOf)}</span></div>
+      <table class="tt"><tbody>
+        <tr><th>日線</th>${cellsHTML(r.daily, r.t.daily, r.price)}</tr>
+        <tr><th>周線</th>${cellsHTML(r.weekly, r.t.weekly, r.price)}</tr>
+        <tr><th>月線</th>${cellsHTML(r.monthly, r.t.monthly, r.price, true)}</tr>
+      </tbody></table>
+      <div class="src">${esc(st.src || '')}${st.stale ? '・舊資料' : ''}</div>`;
+  } else if (st.status === 'err') {
+    const hint = /被瀏覽器擋下|逾時|HTTP 40[13]/.test(st.err || '') ? '<br><b>多半是瀏覽器跨網域限制、公共代理失效。請到頁面最下方「資料連線設定」填入自己的代理網址（見 worker.js）。</b>' : '';
+    body = `<div class="err">無法取得資料：${esc(st.err || '')}${hint}<br><button data-retry="${esc(def.key)}">重試</button></div>`;
+  } else body = '<div class="skel"></div>';
+  const tint = def.custom ? biasTint(st.res) : '';
+  const tip = tint === 'tint-red' ? '日、周、月線前兩期轉折值皆為黑字（低於收盤，多方）' : tint === 'tint-green' ? '日、周、月線前兩期轉折值皆為紅字（高於收盤，空方）' : '';
+  return `<article class="card ${def.custom ? 'is-custom' : ''} ${tint} ${st.stale ? 'stale' : ''}" data-key="${esc(def.key)}"${tip ? ` title="${tip}"` : ''}>
+    <div class="card-top"><div class="lft">${grip}<div class="nm" title="${esc(nm)}">${esc(nm)}${def.sub ? `<small>${esc(def.sub)}</small>` : ''}</div></div><div class="rgt">${delBtn}</div></div>${body}</article>`;
+}
+function renderBox(box) {
+  if (box === 'custom') { renderGroups(); return; }
+  $('#' + box).innerHTML = allDefs().filter(d => d.box === box).map(cardHTML).join('');
+}
+function groupHTML(g, gi) {
+  const items = custom.filter(x => x.g === g.id);
+  const cards = items.length ? items.map(it => cardHTML(customDef(it))).join('')
+    : '<div class="empty">這個組別還沒有股票。在上方輸入股票名稱或代碼（例如 7765、中華資安、AAPL），按「新增」。</div>';
+  return `<div class="group" data-gid="${esc(g.id)}">
+    <div class="g-h">
+      <h3 class="g-name" title="點兩下可重新命名">${esc(g.name)}</h3>
+      <button class="gbtn" type="button" data-grename title="重新命名組別">✎ 命名</button>
+      <span class="g-count">${items.length} 檔</span><span class="g-sp"></span>
+      <button class="gbtn" type="button" data-gmv="-1" title="組別上移" ${gi === 0 ? 'disabled' : ''}>▲</button>
+      <button class="gbtn" type="button" data-gmv="1" title="組別下移" ${gi === groups.length - 1 ? 'disabled' : ''}>▼</button>
+      <button class="gbtn dng" type="button" data-gdel title="刪除此組別（含組內股票）" ${groups.length < 2 ? 'disabled' : ''}>刪除組別</button>
+    </div>
+    <form class="add" data-gform autocomplete="off">
+      <input placeholder="在「${esc(g.name)}」新增：股票名稱或代碼，例如 7765、中華資安、AAPL" enterkeyhint="done">
+      <button class="btn" type="submit">＋ 新增</button>
+    </form>
+    <div class="gmsg"></div>
+    <div class="grid gbox" data-gid="${esc(g.id)}">${cards}</div>
+  </div>`;
+}
+function renderGroups() {
+  const box = $('#groups');
+  const typed = {};                                            // 保留各組別輸入框裡尚未送出的文字
+  box.querySelectorAll('.group').forEach(el => { const v = el.querySelector('input:not(.g-edit)'); if (v && v.value) typed[el.dataset.gid] = v.value; });
+  box.innerHTML = groups.map(groupHTML).join('');
+  box.querySelectorAll('.group').forEach(el => { if (typed[el.dataset.gid]) el.querySelector('input').value = typed[el.dataset.gid]; });
+}
+function renderCard(def) {
+  const old = document.querySelector(`.card[data-key="${CSS.escape(def.key)}"]`);
+  if (!old) { renderBox(def.box); return; }
+  const tpl = document.createElement('template'); tpl.innerHTML = cardHTML(def).trim();
+  old.replaceWith(tpl.content.firstChild);
+}
+
+async function loadDef(def, ctx) {
+  const cached = lsGet('wcp:res:' + def.key, null);
+  state[def.key] = cached ? { status:'loading', res:cached.res, name:cached.name, src:cached.src, stale:true } : { status:'loading' };
+  renderCard(def);
+  try {
+    const r = await def.load(ctx);
+    const res = compute(r.series, r);
+    if (!res) throw new Error('查無資料');
+    const name = def.custom && !def.custom.name && r.name ? r.name : '';
+    if (name) { def.custom.name = name; saveCustom(); }
+    state[def.key] = { status:'ok', res, name: name || (def.custom ? (def.custom.name || '') : ''), src:r.src };
+    lsSet('wcp:res:' + def.key, { res, name: state[def.key].name, src:r.src });
+  } catch (e) {
+    console.warn(def.key, e);
+    const msg = e.message === 'NO_DATA' ? '查無此代碼的交易資料' : (e.name === 'AbortError' ? '連線逾時' : e.message || '連線失敗');
+    state[def.key] = cached ? { status:'ok', res:cached.res, name:cached.name, src:cached.src, stale:true, err:msg } : { status:'err', err:msg };
+  }
+  renderCard(def);
+}
+
+/* ---------- 更新 ---------- */
+let busy = false, lastRefresh = 0;
+async function refreshAll() {
+  if (busy || (authMode && !authUser)) return;
+  busy = true; document.body.classList.add('busy'); $('#refresh').disabled = true;
+  const ctx = {}; staticP = null;
+  if (authMode && fbDb && !cloudBusy && !cloudTimer) {     // 其他裝置改過自選 → 先同步下來
+    try {
+      const before = JSON.stringify(cloudPayload());
+      await cloudLoad(false);
+      if (JSON.stringify(cloudPayload()) !== before) renderGroups();
+    } catch (e) { console.warn('雲端同步失敗', e); }
+  }
+  await Promise.allSettled(allDefs().map(d => loadDef(d, ctx)));
+  busy = false; lastRefresh = Date.now();
+  document.body.classList.remove('busy'); $('#refresh').disabled = false;
+  const n = taipeiNow();
+  $('#stamp').innerHTML = `最後更新<br>${pad(n.h)}:${pad(n.mi)}`;
+}
+function tickDate() {
+  const n = taipeiNow();
+  const text = `${n.y}年${n.m}月${n.d}日`;
+  if ($('#ymd').textContent !== text) {
+    const changed = $('#ymd').textContent.indexOf('-') < 0;   // 已有舊日期＝跨日
+    $('#ymd').textContent = text; $('#wk').textContent = `星期${WK[n.wd]}`;
+    if (changed) refreshAll();
+  }
+}
+
+/* ---------- 自選：新增／刪除 ---------- */
+let tdirP = null;
+async function getDirectory() {
+  const c = lsGet('wcp:dir', null);
+  if (c && Date.now() - c.ts < 3 * 864e5) return c.list;
+  if (!tdirP) tdirP = (async () => {
+    const [a, b, c] = await Promise.allSettled([
+      fetchJSON('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'),
+      fetchJSON('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes'),
+      fetchJSON('https://www.tpex.org.tw/openapi/v1/tpex_esb_latest_statistics')]);
+    const list = [];
+    if (a.status === 'fulfilled' && Array.isArray(a.value)) a.value.forEach(x => x.Code && list.push({ code:String(x.Code).trim(), name:String(x.Name || '').trim(), market:'twse' }));
+    if (b.status === 'fulfilled' && Array.isArray(b.value)) b.value.forEach(x => x.SecuritiesCompanyCode && list.push({ code:String(x.SecuritiesCompanyCode).trim(), name:String(x.CompanyName || '').trim(), market:'tpex' }));
+    const seen = new Set(list.map(x => x.code));
+    if (c.status === 'fulfilled' && Array.isArray(c.value)) c.value.forEach(x => {
+      const code = String(x.SecuritiesCompanyCode || x.Code || '').trim();
+      if (code && !seen.has(code)) list.push({ code, name:String(x.CompanyName || x.Name || '').trim(), market:'emg' });
+    });
+    if (list.length) lsSet('wcp:dir', { ts:Date.now(), list });
+    return list;
+  })();
+  try { return await tdirP; } finally { tdirP = null; }
+}
+async function yahooSearch(q) {
+  const j = await fetchJSON('https://query1.finance.yahoo.com/v1/finance/search?q=' + encodeURIComponent(q) + '&quotesCount=6&newsCount=0');
+  return (j.quotes || []).filter(x => x.symbol).slice(0, 6)
+    .map(x => ({ kind:'yahoo', code:x.symbol, name:x.shortname || x.longname || x.symbol }));
+}
+async function resolve(q) {
+  if (/^\d{4,6}[A-Za-z]?$/.test(q)) {
+    const code = q.toUpperCase(), hit = (await getDirectory().catch(() => [])).find(x => x.code === code);
+    return [{ kind:'tw', code, market: hit ? hit.market : null, name: hit ? hit.name : '' }];
+  }
+  if (/^[\^A-Za-z0-9.\-=]{1,12}$/.test(q)) return [{ kind:'yahoo', code:q.toUpperCase(), name:'' }];
+  const dir = await getDirectory().catch(() => []), ql = q.toLowerCase();
+  let hits = dir.filter(x => x.name.toLowerCase() === ql);
+  if (!hits.length) hits = dir.filter(x => x.name.toLowerCase().includes(ql));
+  if (hits.length) return hits.slice(0, 8).map(x => ({ kind:'tw', code:x.code, market:x.market, name:x.name }));
+  return yahooSearch(q);
+}
+async function probeTW(it) {             // 代碼不在名單時，實際試抓判斷上市／上櫃
+  for (const mk of ['twse', 'tpex', 'emg']) {
+    try { const r = await loadTWStock(it.code, mk, true); return { ...it, market:mk, name: it.name || r.name || '' }; } catch {}
+  }
+  for (const [sfx, mk] of [['.TW', 'twse'], ['.TWO', 'tpex']]) {
+    try { const r = await loadYahoo(it.code + sfx); return { ...it, market:mk, name: it.name || r.name || '' }; } catch {}
+  }
+  throw new Error('NO_DATA');
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const groupEl = el => el.closest('.group');
+function setMsg(grp, html, bad) { const m = grp.querySelector('.gmsg'); m.className = 'gmsg' + (bad ? ' bad' : ''); m.innerHTML = html; return m; }
+function addItem(it, gid, grp) {
+  if (custom.some(x => x.code === it.code && x.g === gid)) { setMsg(grp, `此組別已有「${esc(it.name || it.code)}」。`, true); return false; }
+  it = { ...it, id: uid(), g: gid };
+  custom.push(it); saveCustom();
+  renderGroups(); loadDef(customDef(it), {});
+  return true;
+}
+// 把一檔自選放到指定組別；beforeId 為要排在其前面的那一檔，null＝排到該組別最後
+function placeCustom(id, gid, beforeId) {
+  const i = custom.findIndex(x => x.id === id); if (i < 0) return;
+  const [it] = custom.splice(i, 1); it.g = gid;
+  let j = beforeId ? custom.findIndex(x => x.id === beforeId) : -1;
+  if (j < 0) { let last = -1; custom.forEach((x, k) => { if (x.g === gid) last = k; }); j = last < 0 ? custom.length : last + 1; }
+  custom.splice(j, 0, it);
+  saveCustom(); renderGroups();                 // 以已載入的資料重畫，不需重新抓取
+}
+
+/* 新增股票（每個組別各有自己的輸入框） */
+$('#groups').addEventListener('submit', async ev => {
+  const form = ev.target.closest('[data-gform]'); if (!form) return;
+  ev.preventDefault();
+  const grp = groupEl(form), gid = grp.dataset.gid, input = form.querySelector('input'), btn = form.querySelector('button');
+  const q = input.value.trim(); if (!q) return;
+  btn.disabled = true; setMsg(grp, '查詢中…');
+  try {
+    let list = await resolve(q);
+    if (!list.length) throw new Error('找不到「' + q + '」，請改輸入股票代碼');
+    if (list.length === 1) {
+      let it = list[0];
+      if (it.kind === 'tw' && !it.market) it = await probeTW(it);
+      else if (it.kind === 'yahoo') {
+        try { const r = await loadYahoo(it.code); it.name = it.name || r.name; }
+        catch (e) { const alt = await yahooSearch(q).catch(() => []); if (alt.length) { list = alt; it = null; } else throw new Error('NO_DATA'); }
+      }
+      if (it) { if (addItem(it, gid, grp)) { const g2 = document.querySelector(`.group[data-gid="${CSS.escape(gid)}"]`); if (g2) { g2.querySelector('input').value = ''; setMsg(g2, ''); } } return; }
+    }
+    const m = setMsg(grp, '請選擇：<div class="cands">' + list.map((x, i) =>
+      `<button type="button" data-pick="${i}">${esc(x.name || x.code)}　${esc(x.code)}</button>`).join('') + '</div>');
+    m._list = list;
+  } catch (e) {
+    setMsg(grp, e.message === 'NO_DATA' ? '查無此代碼／名稱的資料，請確認後再試。' : '新增失敗：' + esc(e.message), true);
+  } finally { btn.disabled = false; }
+});
+
+let toastT;
+function toast(html) { const t = $('#toast'); t.innerHTML = html; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 6000); }
+
+/* 組別：新增、命名、排序、刪除 */
+function startRename(gid) {
+  const grp = document.querySelector(`.group[data-gid="${CSS.escape(gid)}"]`), g = groups.find(x => x.id === gid);
+  if (!grp || !g) return;
+  const h = grp.querySelector('.g-name'); if (!h) return;
+  const inp = document.createElement('input'); inp.className = 'g-edit'; inp.value = g.name; inp.maxLength = 30; inp.setAttribute('aria-label', '組別名稱');
+  h.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const commit = ok => { if (done) return; done = true; if (ok) { const v = inp.value.trim(); if (v) { g.name = v.slice(0, 30); saveGroups(); } } renderGroups(); };
+  inp.addEventListener('keydown', e => { if (e.isComposing) return; if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); });
+  inp.addEventListener('blur', () => commit(true));
+}
+$('#addGroup').addEventListener('click', () => {
+  const g = { id: uid(), name: '組別' + (groups.length + 1) };
+  groups.push(g); saveGroups(); renderGroups(); startRename(g.id);
+});
+$('#groups').addEventListener('dblclick', ev => { const h = ev.target.closest('.g-name'); if (h) startRename(groupEl(h).dataset.gid); });
+
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  let b;
+  if ((b = t.closest('[data-grename]'))) { startRename(groupEl(b).dataset.gid); return; }
+  if ((b = t.closest('[data-gmv]'))) {
+    if (b.disabled) return;
+    const i = groups.findIndex(g => g.id === groupEl(b).dataset.gid), j = i + (+b.dataset.gmv);
+    if (j < 0 || j >= groups.length) return;
+    [groups[i], groups[j]] = [groups[j], groups[i]]; saveGroups(); renderGroups(); return;
+  }
+  if ((b = t.closest('[data-gdel]'))) {
+    if (b.disabled) return;
+    const gid = groupEl(b).dataset.gid, gi = groups.findIndex(g => g.id === gid), grp = groups[gi];
+    const removed = []; custom.forEach((x, k) => { if (x.g === gid) removed.push([k, x]); });
+    groups.splice(gi, 1); custom = custom.filter(x => x.g !== gid); saveGroups(); saveCustom(); renderGroups();
+    toast(`已刪除組別「${esc(grp.name)}」${removed.length ? `（含 ${removed.length} 檔）` : ''}<button id="undo">復原</button>`);
+    $('#undo').onclick = () => {
+      groups.splice(gi, 0, grp); removed.forEach(([k, x]) => custom.splice(Math.min(k, custom.length), 0, x));
+      saveGroups(); saveCustom(); renderGroups(); $('#toast').style.display = 'none';
+    };
+    return;
+  }
+  if ((b = t.closest('[data-pick]'))) {
+    const grp = groupEl(b), m = grp.querySelector('.gmsg'), gid = grp.dataset.gid;
+    let it = m._list && m._list[+b.dataset.pick]; if (!it) return;
+    setMsg(grp, '查詢中…');
+    (async () => {
+      try {
+        if (it.kind === 'tw' && !it.market) it = await probeTW(it);
+        if (addItem(it, gid, grp)) { const g2 = document.querySelector(`.group[data-gid="${CSS.escape(gid)}"]`); if (g2) { g2.querySelector('input').value = ''; setMsg(g2, ''); } }
+      } catch { setMsg(grp, '查無資料，請換一個。', true); }
+    })();
+    return;
+  }
+  if ((b = t.closest('[data-mv]'))) {                      // 組別內往前／往後
+    if (b.disabled) return;
+    const id = cardId(b.closest('.card')), it = custom.find(x => x.id === id); if (!it) return;
+    const gi = custom.filter(x => x.g === it.g), i = gi.findIndex(x => x.id === id);
+    if (+b.dataset.mv < 0) { if (i > 0) placeCustom(id, it.g, gi[i - 1].id); }
+    else if (i < gi.length - 1) placeCustom(id, it.g, gi[i + 2] ? gi[i + 2].id : null);
+    return;
+  }
+  const del = t.closest('[data-del]');
+  if (del) {
+    const i = custom.findIndex(x => x.id === del.dataset.del); if (i < 0) return;
+    const [it] = custom.splice(i, 1); saveCustom(); renderGroups();
+    toast(`已刪除「${esc(it.name || it.code)}」<button id="undo">復原</button>`);
+    $('#undo').onclick = () => { custom.splice(Math.min(i, custom.length), 0, it); saveCustom(); renderGroups(); $('#toast').style.display = 'none'; };
+    return;
+  }
+  const rt = t.closest('[data-retry]');
+  if (rt) { const d = allDefs().find(x => x.key === rt.dataset.retry); if (d) loadDef(d, {}); }
+});
+document.addEventListener('change', ev => {                 // 移到其他組別
+  const sel = ev.target.closest && ev.target.closest('[data-mvg]');
+  if (sel && sel.value) placeCustom(cardId(sel.closest('.card')), sel.value, null);
+});
+
+/* 拖曳：可在組別內重排，也可拖到其他組別（電腦版；手機請用 ◀ ▶ 與「移至…」） */
+const gbox = $('#groups'); let dragId = null;
+function cardId(el) { return el.dataset.key.slice(2); }
+const clearOver = () => gbox.querySelectorAll('.over-l,.over-r,.over-grid').forEach(c => c.classList.remove('over-l', 'over-r', 'over-grid'));
+gbox.addEventListener('mousedown', ev => { const g = ev.target.closest('.grip'); if (g) g.closest('.card').draggable = true; });
+gbox.addEventListener('dragstart', ev => {
+  const c = ev.target.closest && ev.target.closest('.card');
+  if (!c || !c.draggable) { ev.preventDefault(); return; }
+  dragId = cardId(c); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', dragId);
+  setTimeout(() => c.classList.add('dragging'), 0);
+});
+gbox.addEventListener('dragover', ev => {
+  if (!dragId) return;
+  const c = ev.target.closest('.card'), gb = ev.target.closest('.gbox');
+  if (!gb) return;
+  ev.preventDefault(); clearOver();
+  if (c) { const r = c.getBoundingClientRect(); c.classList.add(ev.clientX < r.left + r.width / 2 ? 'over-l' : 'over-r'); }
+  else gb.classList.add('over-grid');
+});
+gbox.addEventListener('drop', ev => {
+  if (!dragId) return;
+  ev.preventDefault();
+  const id = dragId, c = ev.target.closest('.card'), gb = ev.target.closest('.gbox');
+  dragId = null; clearOver();
+  if (!gb) { renderGroups(); return; }
+  const gid = gb.dataset.gid;
+  if (!c) { placeCustom(id, gid, null); return; }
+  const tid = cardId(c); if (tid === id) { renderGroups(); return; }
+  const r = c.getBoundingClientRect(), after = ev.clientX >= r.left + r.width / 2;
+  const peers = custom.filter(x => x.g === gid && x.id !== id), k = peers.findIndex(x => x.id === tid);
+  placeCustom(id, gid, after ? (peers[k + 1] ? peers[k + 1].id : null) : tid);
+});
+gbox.addEventListener('dragend', () => { dragId = null; clearOver(); gbox.querySelectorAll('.card').forEach(c => { c.draggable = false; c.classList.remove('dragging'); }); });
+document.addEventListener('mouseup', () => gbox.querySelectorAll('.card[draggable="true"]').forEach(c => { if (!dragId) c.draggable = false; }));
+
+/* ---------- 美國指數說明與連線檢測 ---------- */
+const US_LIST = [['道瓊指數', '^DJI'], ['NASDAQ', '^IXIC'], ['S&P500', '^GSPC'], ['費城半導體', '^SOX']];
+const US_IV = [['日線', '1d', '1y'], ['周線', '1wk', '1y'], ['月線', '1mo', '2y']];
+const yUrl = (sym, iv, rg) => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${rg}`;
+$('#usUrls').innerHTML = '<table class="urls"><tr><th>指數</th>' + US_IV.map(x => `<th>${x[0]}</th>`).join('') + '</tr>' +
+  US_LIST.map(([n, sym]) => `<tr><td>${esc(n)} ${esc(sym)}</td>` +
+    US_IV.map(([, iv, rg]) => `<td><a href="${esc(yUrl(sym, iv, rg))}" target="_blank" rel="noopener">${iv}</a></td>`).join('') + '</tr>').join('') + '</table>';
+$('#usTest').addEventListener('click', async ev => {
+  const btn = ev.currentTarget, out = $('#usTestOut'); btn.disabled = true; out.innerHTML = '檢測中…';
+  const lines = await Promise.all(US_LIST.flatMap(([n, sym]) => US_IV.map(async ([lab, iv, rg]) => {
+    try {
+      const r = parseYahoo(await fetchJSON(yUrl(sym, iv, rg)));
+      if (!r.series.length) throw new Error('無資料');
+      const l = r.series[r.series.length - 1];
+      return `<div class="ok">✔ ${esc(n)} ${lab}：${r.series.length} 筆，最新 ${l.d} 收盤 ${fmt(l.c)}</div>`;
+    } catch (e) { return `<div class="ng">✘ ${esc(n)} ${lab}：${esc(e.message || '失敗')}</div>`; }
+  })));
+  const st = await staticData();
+  lines.unshift(st && st.updated ? `<div class="ok">✔ GitHub 資料檔：存在，更新時間 ${stamp8(st.updated)}（含 ${Object.keys(st.yahoo || {}).length} 個 Yahoo 代碼）</div>` : '<div style="color:var(--muted)">－ GitHub 資料檔：未找到（沒有使用 GitHub 排程時正常）</div>');
+  out.innerHTML = lines.join('') + (goodProxy ? `<div style="color:var(--muted)">連線方式：${esc(goodProxy)}</div>` : '');
+  btn.disabled = false;
+});
+
+/* ---------- 啟動 ---------- */
+$('#refresh').addEventListener('click', refreshAll);
+$('#proxyInput').value = lsGet('wcp:proxy', '') || '';
+$('#proxySave').addEventListener('click', () => { lsSet('wcp:proxy', $('#proxyInput').value.trim()); goodProxy = null; for (const k in downUntil) delete downUntil[k]; refreshAll(); });
+$('#cacheClear').addEventListener('click', () => {
+  try { Object.keys(localStorage).filter(k => k.startsWith('wcp:c:') || k.startsWith('wcp:res:') || k === 'wcp:dir').forEach(k => localStorage.removeItem(k)); } catch {}
+  refreshAll();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastRefresh > 30 * 60e3) refreshAll(); });
+setInterval(tickDate, 20000);
+
+const n0 = taipeiNow();
+$('#ymd').textContent = `${n0.y}年${n0.m}月${n0.d}日`; $('#wk').textContent = `星期${WK[n0.wd]}`;
+
+/* ---------- 登入（Firebase Authentication） ---------- */
+const loadScript = src => new Promise((ok, ng) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = () => ng(new Error('無法載入 ' + src)); document.head.appendChild(t); });
+const AUTH_ERR = {
+  'auth/invalid-credential': '帳號或密碼錯誤', 'auth/wrong-password': '帳號或密碼錯誤', 'auth/user-not-found': '帳號或密碼錯誤',
+  'auth/invalid-email': '電子郵件格式不正確', 'auth/user-disabled': '此帳號已被停用，請聯絡管理者',
+  'auth/too-many-requests': '嘗試次數過多，請稍後再試', 'auth/network-request-failed': '網路連線失敗，請檢查網路'
+};
+const authMsg = (e, def) => AUTH_ERR[e && e.code] || def || ((e && e.message) || '失敗');
+function setLogin(msg, ok) { const m = $('#lgMsg'); m.textContent = msg || ''; m.className = ok ? 'ok' : ''; }
+function showLogin() {
+  document.body.classList.add('locked'); $('#loginBox').hidden = false;
+  $('#who').hidden = true; $('#logout').hidden = true; $('#lgBtn').disabled = false;
+}
+function resetSession() {                                    // 登出時清掉記憶體中的自選與畫面狀態
+  custom = []; groups = defaultGroups();
+  Object.keys(state).forEach(k => { if (k.startsWith('c:')) delete state[k]; });
+  clearTimeout(cloudTimer); cloudTimer = null; cloudLast = '';
+  $('#groups').innerHTML = ''; $('#tw').innerHTML = ''; $('#us').innerHTML = '';
+}
+async function initAuth() {
+  document.body.classList.add('locked'); $('#loginBox').hidden = false; setLogin('載入中…', true);
+  try {
+    if (!window.firebase) {
+      const v = '10.12.2', base = `https://www.gstatic.com/firebasejs/${v}/`;
+      await loadScript(base + 'firebase-app-compat.js');
+      await Promise.all([loadScript(base + 'firebase-auth-compat.js'), loadScript(base + 'firebase-firestore-compat.js')]);
+    }
+    firebase.initializeApp(FBCFG); fbAuth = firebase.auth(); fbDb = firebase.firestore();
+  } catch (e) { setLogin('無法載入登入元件：' + (e.message || e) + '。請確認網路後重新整理。'); return; }
+  setLogin('');
+  let first = true;
+  fbAuth.onAuthStateChanged(async user => {
+    if (!user) { authUser = null; resetSession(); showLogin(); first = false; return; }
+    authUser = user;
+    try { await cloudLoad(true); }
+    catch (e) { setLogin('讀取自選資料失敗：' + authMsg(e, e.message) + '（請確認 Firestore 規則已發布）'); await fbAuth.signOut(); return; }
+    $('#loginBox').hidden = true; document.body.classList.remove('locked');
+    $('#who').textContent = user.email || ''; $('#who').title = user.email || ''; $('#who').hidden = false; $('#logout').hidden = false;
+    setLogin(''); $('#lgPass').value = '';
+    ['tw', 'us', 'custom'].forEach(renderBox); refreshAll();
+  });
+  $('#loginForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); setLogin('登入中…', true); $('#lgBtn').disabled = true;
+    try { await fbAuth.signInWithEmailAndPassword($('#lgEmail').value.trim(), $('#lgPass').value); }
+    catch (e) { setLogin(authMsg(e, '登入失敗：' + (e.message || e))); }
+    finally { $('#lgBtn').disabled = false; }
+  });
+  $('#lgForgot').addEventListener('click', async () => {
+    const em = $('#lgEmail').value.trim();
+    if (!em) { setLogin('請先在上方輸入電子郵件'); return; }
+    try { await fbAuth.sendPasswordResetEmail(em); setLogin('已寄出密碼重設信（若此帳號存在）。請查看信箱。', true); }
+    catch (e) { setLogin(authMsg(e, '寄送失敗：' + (e.message || e))); }
+  });
+  $('#logout').addEventListener('click', async () => {
+    if (cloudTimer) { clearTimeout(cloudTimer); cloudTimer = null; try { await fbDb.collection('users').doc(authUser.uid).set({ ...cloudPayload(), updatedAt: Date.now() }); } catch {} }
+    await fbAuth.signOut();
+  });
+}
+if (authMode) initAuth();
+else { ['tw', 'us', 'custom'].forEach(renderBox); refreshAll(); }
+
+window.__wcp = { biasTint, turn, compute, targets, neededDates, parseDaily, parseElec, parseOtcMinute, parseYahoo, lastMonths };
+})();
+</script>
+</body>
+</html>
